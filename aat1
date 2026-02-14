@@ -1,0 +1,46 @@
+import express from "express";
+import multer from "multer";
+import fs from "fs";
+import OpenAI from "openai";
+import { PrismaClient } from "@prisma/client";
+
+const router = express.Router();
+const prisma = new PrismaClient();
+const upload = multer({ dest: "uploads/" });
+
+const openai = new OpenAI({ apiKey: process.env.OPENAI_KEY });
+
+router.post("/", upload.single("audio"), async (req, res) => {
+  const { sessionId } = req.body;
+
+  const transcription = await openai.audio.transcriptions.create({
+    file: fs.createReadStream(req.file.path),
+    model: "whisper-1"
+  });
+
+  const recording = await prisma.recording.create({
+    data: {
+      sessionId,
+      fileUrl: req.file.path,
+      transcript: transcription.text
+    }
+  });
+
+  res.json(recording);
+});
+
+export default router;
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import Dashboard from "./pages/Dashboard";
+import Patients from "./pages/Patients";
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/patients" element={<Patients />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
